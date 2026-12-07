@@ -210,7 +210,7 @@ export function AppProvider({ children }) {
   };
 
   // Student submits a quest
-  const submitQuest = (questId, studentId, responseText) => {
+  const submitQuest = (questId, studentId, responseText, imageData = null) => {
     const newSub = {
       id: `sub-${Date.now()}`,
       questId,
@@ -218,6 +218,7 @@ export function AppProvider({ children }) {
       status: 'pending',
       submittedAt: new Date().toISOString().slice(0, 10),
       response: responseText,
+      imageData,
       rubricScore: null,
       volunteerComment: '',
     };

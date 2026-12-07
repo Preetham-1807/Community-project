@@ -21,8 +21,7 @@ import { calcAttendanceRate, calcStudentEngagement } from '../utils/calculations
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'schools', label: 'My Schools', icon: School },
-  { id: 'groups', label: 'Student Groups', icon: Users },
-  { id: 'students', label: 'Students', icon: GraduationCap },
+  { id: 'groups-students', label: 'Groups & Students', icon: Users },
   { id: 'create-quest', label: 'Create Quest', icon: PlusCircle },
   { id: 'submissions', label: 'Quest Submissions', icon: ClipboardList },
   { id: 'sessions', label: 'Mentoring Sessions', icon: Calendar },
@@ -46,6 +45,7 @@ export default function VolunteerPortal() {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedGroupId, setSelectedGroupId] = useState(null);
 
   const volunteer = data.volunteers.find((v) => v.id === currentUser?.profileId) || data.volunteers[0];
   const mySchools = data.schools.filter((s) => volunteer.schoolIds.includes(s.id));
@@ -63,11 +63,17 @@ export default function VolunteerPortal() {
   // Create Quest form
   const [qTitle, setQTitle] = useState('');
   const [qDesc, setQDesc] = useState('');
+  const [qType, setQType] = useState('Text Reflection');
   const [qTrack, setQTrack] = useState('builders');
   const [qCo, setQCo] = useState('CO1');
   const [qGroup, setQGroup] = useState(myGroups[0]?.id || '');
   const [qXp, setQXp] = useState(100);
   const [qDeadline, setQDeadline] = useState('2026-12-25');
+  const [quizQuestion, setQuizQuestion] = useState('');
+  const [quizOpt1, setQuizOpt1] = useState('');
+  const [quizOpt2, setQuizOpt2] = useState('');
+  const [quizOpt3, setQuizOpt3] = useState('');
+  const [quizAnswer, setQuizAnswer] = useState(0);
 
   // Review state
   const [reviewComment, setReviewComment] = useState({});
@@ -179,99 +185,145 @@ export default function VolunteerPortal() {
         </div>
       )}
 
-      {activeTab === 'groups' && (
-        <div className="grid md:grid-cols-2 gap-6">
-          {myGroups.map((grp) => {
-            const count = data.students.filter((s) => s.groupId === grp.id).length;
-            const trk = LEARNING_TRACKS.find((t) => t.id === grp.trackId);
-            return (
-              <div key={grp.id} className="bg-white rounded-3xl p-6 border border-slate-200/80">
-                <h3 className="text-lg font-bold text-slate-900">{grp.name}</h3>
-                <p className="text-xs text-slate-500 mt-1">Track: {trk?.name} ({trk?.ageGroup})</p>
-                <p className="text-2xl font-extrabold text-[#10B981] mt-4">{count} Students</p>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {activeTab === 'groups-students' && (() => {
+        const activeGroupId = selectedGroupId || myGroups[0]?.id;
+        const activeGroup = myGroups.find((g) => g.id === activeGroupId);
+        const groupStudents = myStudents.filter((s) => s.groupId === activeGroupId);
+        const activeTrack = LEARNING_TRACKS.find((t) => t.id === activeGroup?.trackId);
+        const activeSchool = data.schools.find((sc) => sc.id === activeGroup?.schoolId);
 
-      {activeTab === 'students' && (
-        <div className="space-y-6">
-          {(data.pendingUsers || []).filter(
-            (p) => p.role === 'student' && volunteer.schoolIds.includes(p.schoolId)
-          ).length > 0 && (
-            <div className="bg-[#FEF3C7]/60 rounded-3xl p-6 border border-amber-200">
-              <h3 className="text-base font-bold text-amber-900 mb-3">
-                Pending Student Approvals (Your School)
-              </h3>
-              <div className="space-y-2.5">
-                {(data.pendingUsers || [])
-                  .filter((p) => p.role === 'student' && volunteer.schoolIds.includes(p.schoolId))
-                  .map((p) => (
-                    <div
-                      key={p.id}
-                      className="bg-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-amber-100"
+        return (
+          <div className="space-y-6">
+            {/* Top Group Summary & Selector */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-200/80">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="text-lg font-bold text-slate-900">
+                  Student Groups ({myGroups.length})
+                </h3>
+                <span className="text-xs text-slate-500">Select a group to view its students</span>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {myGroups.map((grp) => {
+                  const count = myStudents.filter((s) => s.groupId === grp.id).length;
+                  const trk = LEARNING_TRACKS.find((t) => t.id === grp.trackId);
+                  const isSelected = grp.id === activeGroupId;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => setSelectedGroupId(grp.id)}
+                      className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#D1FAE5]/50 border-[#10B981] ring-2 ring-[#10B981]/20'
+                          : 'bg-[#F8FAF9] border-slate-200/70 hover:border-slate-300'
+                      }`}
                     >
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">{p.name}</p>
-                        <p className="text-xs text-slate-500">
-                          {p.email} • {p.classLevel} • Track: {p.trackId}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => approvePendingUser(p.id)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#10B981] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => rejectPendingUser(p.id)}
-                          className="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                      <p className="font-bold text-slate-900 text-sm">{grp.name}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{trk?.name} ({trk?.ageGroup})</p>
+                      <p className="text-sm font-extrabold text-[#10B981] mt-2">{count} Students</p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 overflow-x-auto">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">My Assigned Students</h3>
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
-                <th className="py-3 px-3">Name</th>
-                <th className="py-3 px-3">Class</th>
-                <th className="py-3 px-3">XP / Level</th>
-                <th className="py-3 px-3">Engagement</th>
-              </tr>
-            </thead>
-            <tbody>
-              {myStudents.map((s) => {
-                const eng = calcStudentEngagement(
-                  s.id,
-                  data.questSubmissions,
-                  data.attendance,
-                  data.assessments,
-                  data.feedback
-                );
-                return (
-                  <tr key={s.id} className="border-b border-slate-100">
-                    <td className="py-3 px-3 font-semibold text-slate-800">{s.name}</td>
-                    <td className="py-3 px-3">{s.classLevel}</td>
-                    <td className="py-3 px-3">{s.xp} XP (Lv.{s.level})</td>
-                    <td className="py-3 px-3 font-bold text-[#10B981]">{eng}%</td>
+            {/* Selected Group Details */}
+            {activeGroup && (
+              <div className="bg-white rounded-3xl p-6 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-sky-800 text-xs font-bold">
+                    {activeTrack?.name} • {activeTrack?.ageGroup}
+                  </span>
+                  <h3 className="text-xl font-bold text-slate-900 mt-2">{activeGroup.name}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{activeSchool?.name}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-2xl font-extrabold text-[#10B981]">{groupStudents.length}</p>
+                  <p className="text-xs text-slate-500">Students in Group</p>
+                </div>
+              </div>
+            )}
+
+            {/* Pending Student Approvals */}
+            {(data.pendingUsers || []).filter(
+              (p) => p.role === 'student' && volunteer.schoolIds.includes(p.schoolId)
+            ).length > 0 && (
+              <div className="bg-[#FEF3C7]/60 rounded-3xl p-6 border border-amber-200">
+                <h3 className="text-base font-bold text-amber-900 mb-3">
+                  Pending Student Approvals (Your School)
+                </h3>
+                <div className="space-y-2.5">
+                  {(data.pendingUsers || [])
+                    .filter((p) => p.role === 'student' && volunteer.schoolIds.includes(p.schoolId))
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="bg-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-amber-100"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">{p.name}</p>
+                          <p className="text-xs text-slate-500">
+                            {p.email} • {p.classLevel} • Track: {p.trackId}
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => approvePendingUser(p.id)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#10B981] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => rejectPendingUser(p.id)}
+                            className="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Students Table for Selected Group */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-200/80 overflow-x-auto">
+              <h3 className="text-lg font-bold text-slate-900 mb-4">
+                Students in {activeGroup?.name || 'Group'}
+              </h3>
+              <table className="w-full text-sm text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                    <th className="py-3 px-3">Name</th>
+                    <th className="py-3 px-3">Class</th>
+                    <th className="py-3 px-3">XP / Level</th>
+                    <th className="py-3 px-3">Engagement</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {groupStudents.map((s) => {
+                    const eng = calcStudentEngagement(
+                      s.id,
+                      data.questSubmissions,
+                      data.attendance,
+                      data.assessments,
+                      data.feedback
+                    );
+                    return (
+                      <tr key={s.id} className="border-b border-slate-100">
+                        <td className="py-3 px-3 font-semibold text-slate-800">{s.name}</td>
+                        <td className="py-3 px-3">{s.classLevel}</td>
+                        <td className="py-3 px-3">{s.xp} XP (Lv.{s.level})</td>
+                        <td className="py-3 px-3 font-bold text-[#10B981]">{eng}%</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {activeTab === 'create-quest' && (
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 max-w-2xl">
@@ -280,6 +332,21 @@ export default function VolunteerPortal() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!qTitle.trim() || !qGroup) return;
+              const quizPayload =
+                qType === 'Interactive Quiz' && quizQuestion.trim()
+                  ? [
+                      {
+                        question: quizQuestion.trim(),
+                        options: [
+                          quizOpt1.trim() || 'Option A',
+                          quizOpt2.trim() || 'Option B',
+                          quizOpt3.trim() || 'Option C',
+                        ],
+                        answer: Number(quizAnswer),
+                      },
+                    ]
+                  : undefined;
+
               createAndAssignQuest(
                 {
                   title: qTitle.trim(),
@@ -290,8 +357,9 @@ export default function VolunteerPortal() {
                   difficulty: 'Medium',
                   estimatedTime: '40 mins',
                   xpReward: Number(qXp),
-                  instructions: 'Follow your mentor guidelines and submit your reflection.',
-                  submissionFormat: 'Text Reflection',
+                  instructions: `Quest Type: ${qType}. Follow your mentor guidelines and submit your work.`,
+                  submissionFormat: qType,
+                  ...(quizPayload ? { quiz: quizPayload } : {}),
                 },
                 qGroup,
                 volunteer.id,
@@ -299,6 +367,10 @@ export default function VolunteerPortal() {
               );
               setQTitle('');
               setQDesc('');
+              setQuizQuestion('');
+              setQuizOpt1('');
+              setQuizOpt2('');
+              setQuizOpt3('');
             }}
             className="space-y-4"
           >
@@ -324,6 +396,20 @@ export default function VolunteerPortal() {
               />
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Quest Variety / Format</label>
+                <select
+                  value={qType}
+                  onChange={(e) => setQType(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-sm"
+                >
+                  <option value="Text Reflection">Text Reflection / Observation</option>
+                  <option value="Interactive Quiz">Interactive Quiz</option>
+                  <option value="Story Telling">Story Telling</option>
+                  <option value="Puzzle / Riddle">Puzzle / Riddle</option>
+                  <option value="Image Upload (Origami / Craft / Poster)">Image Upload (Origami / Craft / Poster)</option>
+                </select>
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Student Group</label>
                 <select
@@ -370,6 +456,51 @@ export default function VolunteerPortal() {
                 />
               </div>
             </div>
+
+            {qType === 'Interactive Quiz' && (
+              <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-slate-200 space-y-2.5">
+                <p className="text-xs font-bold text-slate-700">Quiz Question Setup</p>
+                <input
+                  type="text"
+                  value={quizQuestion}
+                  onChange={(e) => setQuizQuestion(e.target.value)}
+                  placeholder="Enter quiz question..."
+                  className="w-full p-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={quizOpt1}
+                    onChange={(e) => setQuizOpt1(e.target.value)}
+                    placeholder="Option 1"
+                    className="p-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={quizOpt2}
+                    onChange={(e) => setQuizOpt2(e.target.value)}
+                    placeholder="Option 2"
+                    className="p-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={quizOpt3}
+                    onChange={(e) => setQuizOpt3(e.target.value)}
+                    placeholder="Option 3"
+                    className="p-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <select
+                  value={quizAnswer}
+                  onChange={(e) => setQuizAnswer(e.target.value)}
+                  className="w-full p-2 rounded-xl border border-slate-200 text-xs"
+                >
+                  <option value={0}>Correct Answer: Option 1</option>
+                  <option value={1}>Correct Answer: Option 2</option>
+                  <option value={2}>Correct Answer: Option 3</option>
+                </select>
+              </div>
+            )}
             <button
               type="submit"
               className="px-6 py-3 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-sm font-semibold cursor-pointer"
@@ -406,6 +537,13 @@ export default function VolunteerPortal() {
                 <p className="mt-3 text-sm text-slate-700 bg-[#F8FAF9] p-3.5 rounded-2xl border border-slate-100">
                   {sub.response}
                 </p>
+                {sub.imageData && (
+                  <img
+                    src={sub.imageData}
+                    alt="Student upload"
+                    className="mt-3 max-h-48 rounded-2xl border border-slate-200 object-contain"
+                  />
+                )}
 
                 {sub.status === 'pending' && (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
